@@ -1,5 +1,7 @@
 id: foundry-pr
 name: Foundry PR
+status:
+  context: Foundry PR
 description: "Validate that PR commits follow conventional commits (semver-tags drives releases from these)."
 
 on:

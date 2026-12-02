@@ -3,10 +3,11 @@ description: "On merge to main touching the chart: package it and publish a GitH
 job:
   image: containers.catalystsquad.com/public/reactorcide/runnerbase:latest
   command: "runnerlib run --job-command true"
-  timeout: 1200
+  timeout: 3600
   priority: 15
   working_dir: /job
   disable_run_local: true
 environment:
   FOUNDRY_RELEASE_JOB: helm
+  VCSSTAR_GIT_TOKEN: "${secret:catalystcommunity/foundry/release:git}"
   GITHUB_PAT: "${secret:catalystcommunity/ci:githubpat}"

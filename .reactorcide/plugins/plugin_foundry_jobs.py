@@ -385,42 +385,62 @@ def _required_environment(name: str) -> str:
     return value
 
 
+VCSSTAR_URL = "https://vcsstar.catalystsquad.com/catalystcommunity/foundry.git"
+
+
 def _git_auth_environment(root: Path) -> dict[str, str]:
-    repository = _required_environment("REACTORCIDE_REPO")
-    result = _run(["git", "remote", "get-url", "origin"], cwd=root, capture=True)
-    remote = urllib.parse.urlsplit(result.stdout.strip())
-    remote_repository = remote.path.strip("/").removesuffix(".git")
-    if (
-        remote.scheme != "https"
-        or remote.hostname != "github.com"
-        or remote.username is not None
-        or remote_repository.lower() != repository.lower()
-    ):
-        raise RuntimeError("The origin remote must be the configured GitHub repository")
-
-    askpass = Path("/tmp/foundry-git-askpass.py")
-    askpass.write_text(
-        """#!/usr/bin/env python3
-import os
-import sys
-
-prompt = sys.argv[1].lower() if len(sys.argv) > 1 else ""
-name = "FOUNDRY_GIT_USERNAME" if "username" in prompt else "FOUNDRY_GIT_PASSWORD"
-sys.stdout.write(os.environ[name] + "\\n")
-""",
-        encoding="utf-8",
-    )
-    askpass.chmod(0o700)
+    """Build an environment that lets Git authenticate without exposing a token."""
+    for flags in ([], ["--push"]):
+        result = _run(
+            ["git", "remote", "get-url", *flags, "--all", "origin"],
+            cwd=root, capture=True,
+        )
+        if result.stdout.splitlines() != [VCSSTAR_URL]:
+            raise RuntimeError("The release requires the foundry VCSStar origin")
+    if _required_environment("REACTORCIDE_CI_SOURCE_URL") != VCSSTAR_URL:
+        raise RuntimeError("The trusted CI checkout must use foundry on VCSStar")
+    sha = _run(["git", "rev-parse", "HEAD"], cwd=root, capture=True).stdout.strip()
+    if sha != _required_environment("REACTORCIDE_SHA"):
+        raise RuntimeError("The checkout does not match the tested revision")
 
     environment = _go_environment()
-    environment["GIT_CONFIG_COUNT"] = "1"
-    environment["GIT_CONFIG_KEY_0"] = "credential.helper"
-    environment["GIT_CONFIG_VALUE_0"] = ""
-    environment["GIT_ASKPASS"] = str(askpass)
+    environment.pop("GITHUB_PAT", None)
+    environment["VCSSTAR_GIT_TOKEN"] = _required_environment("VCSSTAR_GIT_TOKEN")
+    scoped = f"credential.{VCSSTAR_URL}"
+    settings = [
+        ("credential.helper", ""),
+        ("credential.useHttpPath", "true"),
+        (f"{scoped}.helper",
+         """!f() { if test "$1" = get; then printf 'username=git\\npassword=%s\\n' "$VCSSTAR_GIT_TOKEN"; fi; }; f"""),
+        ("http.followRedirects", "false"),
+    ]
+    environment["GIT_CONFIG_COUNT"] = str(len(settings))
+    for index, (key, value) in enumerate(settings):
+        environment[f"GIT_CONFIG_KEY_{index}"] = key
+        environment[f"GIT_CONFIG_VALUE_{index}"] = value
     environment["GIT_TERMINAL_PROMPT"] = "0"
-    environment["FOUNDRY_GIT_USERNAME"] = "x-access-token"
-    environment["FOUNDRY_GIT_PASSWORD"] = _required_environment("GITHUB_PAT")
     return environment
+
+
+def _wait_for_github_tag(repository: str, tag: str) -> None:
+    ref = f"refs/tags/{tag}"
+    def read(host: str) -> list[str]:
+        return subprocess.check_output(
+            ["git", "ls-remote", "--refs", f"https://{host}/{repository}.git", ref],
+            text=True,
+        ).split()
+    native = read("vcsstar.catalystsquad.com")
+    if len(native) != 2 or native[1] != ref:
+        raise RuntimeError(f"Missing VCSStar tag {tag}")
+    deadline = time.monotonic() + 45 * 60
+    while True:
+        github = read("github.com")
+        if github == native:
+            return
+        if github or time.monotonic() >= deadline:
+            raise RuntimeError(f"GitHub does not have {tag} at the VCSStar commit")
+        time.sleep(15)
+
 
 
 def _prepare_release_repository(root: Path) -> dict[str, str]:
@@ -908,6 +928,7 @@ def release_server_prepare(root: Path) -> None:
         return
 
     tag = metadata["tag"]
+    _wait_for_github_tag("catalystcommunity/foundry", tag)
     release = _github_release(root, tag)
     if release is None:
         _section(f"Creating draft GitHub release {tag}")
@@ -917,6 +938,7 @@ def release_server_prepare(root: Path) -> None:
                 "release",
                 "create",
                 tag,
+                "--verify-tag",
                 "--repo",
                 _required_environment("REACTORCIDE_REPO"),
                 "--title",
@@ -1349,6 +1371,7 @@ def release_helm(root: Path) -> None:
     _ensure_gh()
     _section(f"Packaging chart {version}")
     _run([helm, "package", root / chart_relative], cwd=root)
+    _wait_for_github_tag("catalystcommunity/foundry", tag)
     package = root / f"foundry-gateway-controller-{version}.tgz"
     _run(
         [
@@ -1356,6 +1379,7 @@ def release_helm(root: Path) -> None:
             "release",
             "create",
             tag,
+            "--verify-tag",
             "--repo",
             _required_environment("REACTORCIDE_REPO"),
             "--title",

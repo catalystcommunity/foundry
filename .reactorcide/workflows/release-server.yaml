@@ -20,6 +20,7 @@ jobs:
   prepare:
     job_file: release-control.yaml
     environment:
+      VCSSTAR_GIT_TOKEN: "${secret:catalystcommunity/foundry/release:git}"
       FOUNDRY_RELEASE_JOB: prepare
       ASSET_CACHE_ENDPOINT: "${secret:catalystcommunity/asset-cache:endpoint}"
       ASSET_CACHE_BUCKET: "${secret:catalystcommunity/asset-cache:bucket}"
@@ -92,4 +93,5 @@ jobs:
     depends_on:
       - foundry-release-server
     environment:
+      VCSSTAR_GIT_TOKEN: "${secret:catalystcommunity/foundry/release:git}"
       FOUNDRY_RELEASE_JOB: publish

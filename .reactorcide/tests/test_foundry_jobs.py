@@ -350,7 +350,8 @@ class FoundryJobsTests(unittest.TestCase):
         self.assertEqual(put.call_args_list[0].args, ("https://cache.test/asset", b"archive"))
         self.assertEqual(put.call_args_list[1].args[0], "https://cache.test/digest")
 
-    def test_prepare_recovers_missing_latest_release_as_draft(self) -> None:
+    @mock.patch.object(jobs, "_wait_for_github_tag")
+    def test_prepare_recovers_missing_latest_release_as_draft(self, wait_for_tag) -> None:
         metadata = {"tag": "v1/v0.7.4", "version": "0.7.4"}
         completed = subprocess.CompletedProcess(args=[], returncode=0, stdout="")
         environment = {
@@ -386,6 +387,7 @@ class FoundryJobsTests(unittest.TestCase):
                                         ) as run:
                                             jobs.release_server_prepare(REPOSITORY_ROOT)
 
+        wait_for_tag.assert_called_once_with("catalystcommunity/foundry", "v1/v0.7.4")
         args = run.call_args_list[0].args[0]
         self.assertEqual(args[:4], ["gh", "release", "create", "v1/v0.7.4"])
         self.assertIn("--draft", args)
