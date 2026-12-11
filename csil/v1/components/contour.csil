@@ -22,6 +22,7 @@ Config = {
     create_gateway: bool @go_name("CreateGateway"),             ; Create GatewayClass and Gateway resources, default: true
     create_gateway_certificate: bool @go_name("CreateGatewayCertificate"), ; Create TLS Certificate for HTTPS listener, default: true
     ? listeners: [* ContourListener] @go_name("Listeners"),     ; Additional L4 (TCP/TLS) listeners to add to the Gateway and expose on the Envoy service
+    ? envoy_timeouts: ContourEnvoyTimeouts @go_name("EnvoyTimeouts"), ; Envoy timeouts written to spec.envoy.timeouts of the ContourConfiguration
     values: {* text => any},            ; Additional Helm values to pass to the chart
 }
 
@@ -37,4 +38,19 @@ ContourListener = {
     ? tls_mode: text @go_name("TLSMode"),           ; TLS listeners only: "Passthrough" (default) or "Terminate"
     ? hostname: text @go_name("Hostname"),          ; Optional SNI hostname filter on the listener (TLS only)
     ? certificate_ref: text @go_name("CertificateRef"), ; Secret name for TLS Terminate mode (ignored for Passthrough/TCP)
+}
+
+; Envoy timeouts for all listeners, written to spec.envoy.timeouts of the
+; "contour" ContourConfiguration. Each value is a Go duration string
+; ("300s", "2h") or "infinity" (no limit). The stack file can also give a
+; number of seconds; Foundry converts it to "<n>s" and maps 0 to "infinity".
+; An absent field is not written, so Envoy keeps its default.
+ContourEnvoyTimeouts = {
+    ? connection_idle: text @go_name("ConnectionIdle"),                  ; connectionIdleTimeout, Foundry default: "300s"
+    ? stream_idle: text @go_name("StreamIdle"),                          ; streamIdleTimeout, Foundry default: "300s"
+    ? request: text @go_name("Request"),                                 ; requestTimeout (global), not set by default
+    ? max_connection_duration: text @go_name("MaxConnectionDuration"),   ; maxConnectionDuration, not set by default
+    ? delayed_close: text @go_name("DelayedClose"),                      ; delayedCloseTimeout, not set by default
+    ? connection_shutdown_grace_period: text @go_name("ConnectionShutdownGracePeriod"), ; connectionShutdownGracePeriod, not set by default
+    ? connect: text @go_name("Connect"),                                 ; connectTimeout (upstream connect), not set by default
 }

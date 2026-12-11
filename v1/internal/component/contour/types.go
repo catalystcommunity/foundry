@@ -188,6 +188,7 @@ func DefaultConfig() *Config {
 		ServiceMonitorEnabled:    true,     // Enable ServiceMonitor for Prometheus (requires CRD)
 		CreateGateway:            true,     // Create GatewayClass and Gateway resources
 		CreateGatewayCertificate: true,     // Create TLS Certificate for HTTPS listener
+		EnvoyTimeouts:            DefaultEnvoyTimeouts(),
 		Values:                   make(map[string]interface{}),
 	}
 }
@@ -268,6 +269,16 @@ func ParseConfig(cfg component.ComponentConfig) (*Config, error) {
 				}
 				config.Listeners = append(config.Listeners, l)
 			}
+		}
+	}
+
+	// Envoy timeouts merge over the Foundry defaults
+	if raw, ok := cfg.Get("envoy_timeouts"); ok && raw != nil {
+		if config.EnvoyTimeouts == nil {
+			config.EnvoyTimeouts = &ContourEnvoyTimeouts{}
+		}
+		if err := applyEnvoyTimeouts(config.EnvoyTimeouts, raw); err != nil {
+			return nil, err
 		}
 	}
 
