@@ -225,3 +225,26 @@ func TestInstall_InvalidEnvoyTimeoutFailsBeforeClusterWrites(t *testing.T) {
 	assert.Empty(t, k8sClient.appliedManifests)
 	assert.Empty(t, helmClient.chartsInstalled)
 }
+
+func TestBuildHelmValues_ContourConfigHashRollsController(t *testing.T) {
+	cfg := DefaultConfig()
+	annotations := func(c *Config) map[string]interface{} {
+		contour := buildHelmValues(c)["contour"].(map[string]interface{})
+		a, ok := contour["podAnnotations"].(map[string]interface{})
+		require.True(t, ok, "podAnnotations must be set when the Gateway is created")
+		return a
+	}
+
+	base := annotations(cfg)[ContourConfigHashAnnotation]
+	require.NotEmpty(t, base)
+	assert.Equal(t, base, annotations(DefaultConfig())[ContourConfigHashAnnotation], "hash must be stable")
+
+	changed := DefaultConfig()
+	changed.EnvoyTimeouts.StreamIdle = strPtr("900s")
+	assert.NotEqual(t, base, annotations(changed)[ContourConfigHashAnnotation], "a timeout change must change the hash")
+
+	noGateway := DefaultConfig()
+	noGateway.CreateGateway = false
+	contour := buildHelmValues(noGateway)["contour"].(map[string]interface{})
+	assert.NotContains(t, contour, "podAnnotations")
+}

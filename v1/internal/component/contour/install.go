@@ -2,6 +2,8 @@ package contour
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"time"
@@ -187,6 +189,14 @@ func buildHelmValues(cfg *Config) map[string]interface{} {
 	// Note: Gateway API configuration is handled via ContourConfiguration CRD
 	// The deployment is patched after Helm install to use --contour-config-name
 	// instead of --config-path (see patchContourForGatewayAPI)
+	if cfg.CreateGateway {
+		// Contour reads its ContourConfiguration only at startup. A hash of the
+		// manifest in the pod template makes Helm roll the controller when the
+		// configuration (for example, the Envoy timeouts) changes.
+		contourConfig["podAnnotations"] = map[string]interface{}{
+			ContourConfigHashAnnotation: contourConfigurationHash(cfg),
+		}
+	}
 	values["contour"] = contourConfig
 
 	// Configure Envoy
@@ -381,6 +391,17 @@ metadata:
 spec:
   controllerName: projectcontour.io/gateway-controller
 `
+}
+
+// ContourConfigHashAnnotation is the Contour pod annotation that holds the
+// hash of the ContourConfiguration manifest.
+const ContourConfigHashAnnotation = "foundry.catalystcommunity.io/contour-config-hash"
+
+// contourConfigurationHash returns a short hash of the ContourConfiguration
+// manifest that Foundry applies for cfg.
+func contourConfigurationHash(cfg *Config) string {
+	sum := sha256.Sum256([]byte(generateContourConfigurationManifest(cfg.Namespace, cfg.EnvoyTimeouts)))
+	return hex.EncodeToString(sum[:8])
 }
 
 // generateContourConfigurationManifest generates a ContourConfiguration CRD

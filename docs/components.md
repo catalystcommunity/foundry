@@ -132,6 +132,12 @@ Each value is one of these:
 Foundry validates the values before it changes the cluster. An unknown key or
 a bad value stops the install with an error that names the key.
 
+Contour reads the ContourConfiguration only when it starts. Foundry puts a hash
+of the ContourConfiguration in the
+`foundry.catalystcommunity.io/contour-config-hash` pod annotation. When the
+configuration changes, Helm restarts the Contour controllers. Envoy gets the
+new values from Contour and does not restart.
+
 Do not set `request` globally. Routes set their own request timeouts. Keep
 `stream_idle` at or below the request timeouts of the routes that need long
 operations.
