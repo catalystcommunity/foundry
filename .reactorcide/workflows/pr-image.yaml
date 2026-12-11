@@ -1,7 +1,5 @@
 id: foundry-pr-image
 name: Foundry PR Image Build
-status:
-  context: Foundry PR Image Build
 description: "Verify that the foundry container image builds on PRs that touch the build (no push)."
 
 # Reactorcide path filters apply to a whole workflow, not to one job node, so

@@ -1,7 +1,5 @@
 id: foundry-pr-test
 name: Foundry PR Tests
-status:
-  context: Foundry PR Tests
 description: "Build and run the Go unit tests on PRs that touch the server or CSIL contracts."
 
 # Reactorcide path filters apply to a whole workflow, not to one job node, so
