@@ -93,6 +93,55 @@ Run `foundry component install contour` to apply these settings to an existing
 release. Stack upgrades also use the saved settings. The chart still controls
 the Envoy shutdown manager and init container resources.
 
+### Envoy timeouts
+
+Foundry writes the Envoy timeouts to `spec.envoy.timeouts` of the `contour`
+ContourConfiguration. These timeouts apply to all listeners. The Foundry
+defaults are:
+
+| Key | ContourConfiguration field | Foundry default | Envoy default |
+|---|---|---|---|
+| `connection_idle` | `connectionIdleTimeout` | `300s` | `60s` |
+| `stream_idle` | `streamIdleTimeout` | `300s` | `5m` |
+| `request` | `requestTimeout` | not set | none |
+| `max_connection_duration` | `maxConnectionDuration` | not set | none |
+| `delayed_close` | `delayedCloseTimeout` | not set | `1s` |
+| `connection_shutdown_grace_period` | `connectionShutdownGracePeriod` | not set | `5s` |
+| `connect` | `connectTimeout` | not set | `2s` |
+
+Set overrides in the stack configuration. Omitted keys keep the Foundry
+defaults:
+
+```yaml
+components:
+  contour:
+    envoy_timeouts:
+      connection_idle: 900s
+      stream_idle: 900     # a number is seconds
+      max_connection_duration: 2h
+```
+
+Each value is one of these:
+
+- A number of seconds, for example `900` or `250000`.
+- A Go duration, for example `300s`, `2h`, or `1h30m`. Each unit has no
+  five-digit limit.
+- `infinity`, to disable the timeout. `0` and `0s` also disable the timeout.
+- `null` or `""`, to remove the field. Envoy then uses its own default.
+
+Foundry validates the values before it changes the cluster. An unknown key or
+a bad value stops the install with an error that names the key.
+
+Do not set `request` globally. Routes set their own request timeouts. Keep
+`stream_idle` at or below the request timeouts of the routes that need long
+operations.
+
+The ContourConfiguration has no global field for the upstream (backend) idle
+connection timeout. Envoy keeps idle backend connections for 1 hour. If a
+backend closes idle connections first and clients get HTTP 502, set a per-route
+`timeoutPolicy.idleConnection` in an `HTTPProxy`, or add a retry on reset to
+the route.
+
 ## Kyverno
 
 New configurations enforce six policies: reserve the `default` namespace, reject

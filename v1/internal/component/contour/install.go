@@ -29,6 +29,9 @@ func Install(ctx context.Context, helmClient HelmClient, k8sClient K8sClient, cf
 	if err := cfg.validateResources(); err != nil {
 		return err
 	}
+	if err := cfg.validateEnvoyTimeouts(); err != nil {
+		return err
+	}
 
 	// Validate custom L4 listeners before touching the cluster
 	if err := cfg.ValidateListeners(); err != nil {
@@ -79,7 +82,7 @@ func Install(ctx context.Context, helmClient HelmClient, k8sClient K8sClient, cf
 		if cfg.CreateGateway {
 			// Keep Gateway mode active during the rollout, rather than restore
 			// it only after Helm has waited for all Envoy pods to drain.
-			if err := k8sClient.ApplyManifest(ctx, generateContourConfigurationManifest(cfg.Namespace)); err != nil {
+			if err := k8sClient.ApplyManifest(ctx, generateContourConfigurationManifest(cfg.Namespace, cfg.EnvoyTimeouts)); err != nil {
 				return fmt.Errorf("prepare Contour Gateway configuration: %w", err)
 			}
 			selectGatewayMode(values)
@@ -325,7 +328,7 @@ func createGatewayResources(ctx context.Context, k8sClient K8sClient, cfg *Confi
 	fmt.Println("  ✓ GatewayClass 'contour' created")
 
 	// Create ContourConfiguration CRD to configure Gateway API support
-	contourConfigManifest := generateContourConfigurationManifest(cfg.Namespace)
+	contourConfigManifest := generateContourConfigurationManifest(cfg.Namespace, cfg.EnvoyTimeouts)
 	if err := k8sClient.ApplyManifest(ctx, contourConfigManifest); err != nil {
 		return fmt.Errorf("failed to create ContourConfiguration: %w", err)
 	}
@@ -381,8 +384,9 @@ spec:
 }
 
 // generateContourConfigurationManifest generates a ContourConfiguration CRD
-// to configure Contour for Gateway API support (static provisioning)
-func generateContourConfigurationManifest(namespace string) string {
+// to configure Contour for Gateway API support (static provisioning) and the
+// Envoy timeouts. A timeout that is not set is not written.
+func generateContourConfigurationManifest(namespace string, timeouts *ContourEnvoyTimeouts) string {
 	return fmt.Sprintf(`apiVersion: projectcontour.io/v1alpha1
 kind: ContourConfiguration
 metadata:
@@ -393,7 +397,7 @@ spec:
     gatewayRef:
       name: contour
       namespace: %s
-`, namespace, namespace)
+`, namespace, namespace) + envoyTimeoutsManifest(timeouts)
 }
 
 // generateGatewayCertificateManifest generates a Certificate resource for the Gateway's wildcard TLS

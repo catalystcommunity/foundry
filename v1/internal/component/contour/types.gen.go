@@ -5,18 +5,19 @@ package contour
 
 // Config represents a structured data type
 type Config struct {
-	Version                  string            `json:"version" yaml:"version"`
-	Namespace                string            `json:"namespace" yaml:"namespace"`
-	ReplicaCount             uint64            `json:"replica_count" yaml:"replica_count"`
-	EnvoyReplicaCount        uint64            `json:"envoy_replica_count" yaml:"envoy_replica_count"`
-	UseKubeVIP               bool              `json:"use_kubevip" yaml:"use_kubevip"`
-	DefaultIngressClass      bool              `json:"default_ingress_class" yaml:"default_ingress_class"`
-	GatewayAPIVersion        string            `json:"gateway_api_version" yaml:"gateway_api_version"`
-	ServiceMonitorEnabled    bool              `json:"service_monitor_enabled" yaml:"service_monitor_enabled"`
-	CreateGateway            bool              `json:"create_gateway" yaml:"create_gateway"`
-	CreateGatewayCertificate bool              `json:"create_gateway_certificate" yaml:"create_gateway_certificate"`
-	Listeners                []ContourListener `json:"listeners,omitempty" yaml:"listeners,omitempty"`
-	Values                   map[string]any    `json:"values" yaml:",inline"`
+	Version                  string                `json:"version" yaml:"version"`
+	Namespace                string                `json:"namespace" yaml:"namespace"`
+	ReplicaCount             uint64                `json:"replica_count" yaml:"replica_count"`
+	EnvoyReplicaCount        uint64                `json:"envoy_replica_count" yaml:"envoy_replica_count"`
+	UseKubeVIP               bool                  `json:"use_kubevip" yaml:"use_kubevip"`
+	DefaultIngressClass      bool                  `json:"default_ingress_class" yaml:"default_ingress_class"`
+	GatewayAPIVersion        string                `json:"gateway_api_version" yaml:"gateway_api_version"`
+	ServiceMonitorEnabled    bool                  `json:"service_monitor_enabled" yaml:"service_monitor_enabled"`
+	CreateGateway            bool                  `json:"create_gateway" yaml:"create_gateway"`
+	CreateGatewayCertificate bool                  `json:"create_gateway_certificate" yaml:"create_gateway_certificate"`
+	Listeners                []ContourListener     `json:"listeners,omitempty" yaml:"listeners,omitempty"`
+	EnvoyTimeouts            *ContourEnvoyTimeouts `json:"envoy_timeouts,omitempty" yaml:"envoy_timeouts,omitempty"`
+	Values                   map[string]any        `json:"values" yaml:",inline"`
 }
 
 // ContourListener represents a custom L4 (TCP/TLS) listener added to the
@@ -28,4 +29,15 @@ type ContourListener struct {
 	TLSMode        *string `json:"tls_mode,omitempty" yaml:"tls_mode,omitempty"`
 	Hostname       *string `json:"hostname,omitempty" yaml:"hostname,omitempty"`
 	CertificateRef *string `json:"certificate_ref,omitempty" yaml:"certificate_ref,omitempty"`
+}
+
+// ContourEnvoyTimeouts represents a structured data type
+type ContourEnvoyTimeouts struct {
+	ConnectionIdle                *string `json:"connection_idle,omitempty" yaml:"connection_idle,omitempty"`
+	StreamIdle                    *string `json:"stream_idle,omitempty" yaml:"stream_idle,omitempty"`
+	Request                       *string `json:"request,omitempty" yaml:"request,omitempty"`
+	MaxConnectionDuration         *string `json:"max_connection_duration,omitempty" yaml:"max_connection_duration,omitempty"`
+	DelayedClose                  *string `json:"delayed_close,omitempty" yaml:"delayed_close,omitempty"`
+	ConnectionShutdownGracePeriod *string `json:"connection_shutdown_grace_period,omitempty" yaml:"connection_shutdown_grace_period,omitempty"`
+	Connect                       *string `json:"connect,omitempty" yaml:"connect,omitempty"`
 }
