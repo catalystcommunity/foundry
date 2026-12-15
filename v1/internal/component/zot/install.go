@@ -140,6 +140,6 @@ func detectRuntimePath(conn container.SSHExecutor, runtimeType string) (string, 
 func buildExecStart(runtimePath, image string, port int, dataDir, configPath string) string {
 	// Note: No --rm flag - systemd manages the container lifecycle via ExecStartPre/ExecStopPost
 	// --security-opt apparmor=unconfined: nerdctl-default profile blocks runc signal operations
-	return fmt.Sprintf("%s run --name foundry-zot --security-opt apparmor=unconfined -p %d:%d -v %s:/var/lib/zot -v %s:/etc/zot/config.json %s",
-		runtimePath, port, port, dataDir, configPath, image)
+	return fmt.Sprintf("%s run --name foundry-zot --security-opt apparmor=unconfined -p %d:%d -v %s:%s -v %s:/etc/zot/config.json %s",
+		runtimePath, port, port, dataDir, containerDataDir, configPath, image)
 }
