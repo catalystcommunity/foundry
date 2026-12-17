@@ -43,9 +43,10 @@ components:
     version: "v2.0.0"
     hosts:
       - node1
-    config:
-      storage_path: "/var/lib/zot"
-      http_port: 5000
+    data_dir: "/var/lib/foundry-zot"   # host directory for images (default)
+    port: 5000
+    # storage:
+    #   mount_path: "/mnt/registry"    # optional; replaces data_dir when set
 
 observability:
   prometheus:

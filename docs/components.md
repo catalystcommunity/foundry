@@ -40,6 +40,12 @@ Zot provides:
 **Deployment**: Container on infrastructure host
 **Default Port**: 5000
 
+**Storage**: Images are stored on the host in `data_dir` (default
+`/var/lib/foundry-zot`), or in `storage.mount_path` when that is set. Foundry
+mounts that directory into the container, so images survive restarts and
+upgrades. Set either key directly under `components.zot` in `stack.yaml`, then
+run `foundry component install zot` to apply it.
+
 ## K3s
 
 **Purpose**: Lightweight Kubernetes distribution

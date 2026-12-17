@@ -97,10 +97,7 @@ func createSystemdService(conn container.SSHExecutor, runtime container.Runtime,
 		return fmt.Errorf("detect runtime path: %w", err)
 	}
 
-	dataDir := cfg.DataDir
-	if cfg.StorageBackend != nil && cfg.StorageBackend.MountPath != "" {
-		dataDir = cfg.StorageBackend.MountPath
-	}
+	dataDir := cfg.HostDataDir()
 
 	imageName := fmt.Sprintf("ghcr.io/project-zot/zot:%s", cfg.Version)
 	configPath := filepath.Join(cfg.ConfigDir, "config.json")

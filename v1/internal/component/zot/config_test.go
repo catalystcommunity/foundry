@@ -147,10 +147,7 @@ func TestRegistryStorageSurvivesContainerRemoval(t *testing.T) {
 			var zotConfig ZotConfig
 			require.NoError(t, json.Unmarshal([]byte(configStr), &zotConfig))
 
-			hostDir := tc.cfg.DataDir
-			if tc.cfg.StorageBackend != nil && tc.cfg.StorageBackend.MountPath != "" {
-				hostDir = tc.cfg.StorageBackend.MountPath
-			}
+			hostDir := tc.cfg.HostDataDir()
 			require.Equal(t, tc.hostDir, hostDir)
 			run := buildExecStart("/usr/bin/docker", "zot", int(tc.cfg.Port), hostDir, "/etc/foundry-zot/config.json")
 			assert.Contains(t, run, "-v "+tc.hostDir+":"+zotConfig.Storage.RootDirectory+" ",
