@@ -155,13 +155,19 @@ type UpstreamRegistryCredentials struct {
 	DockerHubPassword string
 }
 
+// containerDataDir is where the Zot container stores images. The host data
+// directory is mounted here, so this, not the host path, must be Zot's
+// rootDirectory: anything written elsewhere lives in the container's own
+// layer and is lost when the container is removed on every restart.
+const containerDataDir = "/var/lib/zot"
+
 // GenerateConfig generates a Zot configuration based on the provided Config
 // upstreamCreds is optional and can be nil if no credentials are configured
 func GenerateConfig(cfg *Config, upstreamCreds *UpstreamRegistryCredentials) (string, error) {
 	zotConfig := &ZotConfig{
 		DistSpecVersion: "1.1.0",
 		Storage: StorageConfiguration{
-			RootDirectory: cfg.DataDir,
+			RootDirectory: containerDataDir,
 			GC:            true,
 			Dedupe:        true,
 		},

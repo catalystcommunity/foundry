@@ -97,15 +97,7 @@ func createSystemdService(conn container.SSHExecutor, runtime container.Runtime,
 		return fmt.Errorf("detect runtime path: %w", err)
 	}
 
-	dataDir := cfg.DataDir
-	if cfg.StorageBackend != nil && cfg.StorageBackend.MountPath != "" {
-		dataDir = cfg.StorageBackend.MountPath
-	}
-
-	imageName := fmt.Sprintf("ghcr.io/project-zot/zot:%s", cfg.Version)
-	configPath := filepath.Join(cfg.ConfigDir, "config.json")
-
-	execStart := buildExecStart(runtimePath, imageName, int(cfg.Port), dataDir, configPath)
+	execStart := RunCommand(runtimePath, cfg.Config)
 
 	unit := systemd.ContainerUnitFile(
 		"foundry-zot",
@@ -136,10 +128,19 @@ func detectRuntimePath(conn container.SSHExecutor, runtimeType string) (string, 
 	return strings.TrimSpace(output), nil
 }
 
+// RunCommand returns the command that starts the Zot container for cfg, as the
+// systemd unit runs it. It mounts cfg.HostDataDir() at the directory Zot's
+// generated config stores images in, and config.json from cfg.ConfigDir.
+func RunCommand(runtimePath string, cfg *Config) string {
+	image := fmt.Sprintf("ghcr.io/project-zot/zot:%s", cfg.Version)
+	configPath := filepath.Join(cfg.ConfigDir, "config.json")
+	return buildExecStart(runtimePath, image, int(cfg.Port), cfg.HostDataDir(), configPath)
+}
+
 // buildExecStart builds the ExecStart command for the systemd service
 func buildExecStart(runtimePath, image string, port int, dataDir, configPath string) string {
 	// Note: No --rm flag - systemd manages the container lifecycle via ExecStartPre/ExecStopPost
 	// --security-opt apparmor=unconfined: nerdctl-default profile blocks runc signal operations
-	return fmt.Sprintf("%s run --name foundry-zot --security-opt apparmor=unconfined -p %d:%d -v %s:/var/lib/zot -v %s:/etc/zot/config.json %s",
-		runtimePath, port, port, dataDir, configPath, image)
+	return fmt.Sprintf("%s run --name foundry-zot --security-opt apparmor=unconfined -p %d:%d -v %s:%s -v %s:/etc/zot/config.json %s",
+		runtimePath, port, port, dataDir, containerDataDir, configPath, image)
 }

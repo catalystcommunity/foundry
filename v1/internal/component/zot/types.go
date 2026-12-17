@@ -100,6 +100,16 @@ func DefaultConfig() *Config {
 	}
 }
 
+// HostDataDir returns the host directory that holds the registry's images:
+// storage.mount_path when set, otherwise data_dir. It is mounted into the
+// container at containerDataDir.
+func (c *Config) HostDataDir() string {
+	if c.StorageBackend != nil && c.StorageBackend.MountPath != "" {
+		return c.StorageBackend.MountPath
+	}
+	return c.DataDir
+}
+
 // ParsedConfig extends Config with non-generated fields
 type ParsedConfig struct {
 	*Config

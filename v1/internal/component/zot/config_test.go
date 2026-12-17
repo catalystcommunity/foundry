@@ -2,6 +2,7 @@ package zot
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -22,7 +23,7 @@ func TestGenerateConfig_Defaults(t *testing.T) {
 
 	// Verify basic structure
 	assert.Equal(t, "1.1.0", zotConfig.DistSpecVersion)
-	assert.Equal(t, "/var/lib/foundry-zot", zotConfig.Storage.RootDirectory)
+	assert.Equal(t, containerDataDir, zotConfig.Storage.RootDirectory)
 	assert.True(t, zotConfig.Storage.GC)
 	assert.True(t, zotConfig.Storage.Dedupe)
 	assert.Equal(t, "0.0.0.0", zotConfig.HTTP.Address)
@@ -123,7 +124,66 @@ func TestGenerateConfig_CustomDataDir(t *testing.T) {
 	err = json.Unmarshal([]byte(configStr), &zotConfig)
 	require.NoError(t, err)
 
-	assert.Equal(t, "/custom/data/path", zotConfig.Storage.RootDirectory)
+	// The host directory is mounted into the container; Zot must write to the
+	// mount, never to the host path inside the container.
+	assert.Equal(t, "/var/lib/zot", zotConfig.Storage.RootDirectory)
+	assert.NotContains(t, configStr, "/custom/data/path")
+}
+
+// Regression: Zot was told to store images at the host path, which inside the
+// container is not mounted, so every restart deleted all images.
+func TestRegistryStorageSurvivesContainerRemoval(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		cfg     *Config
+		hostDir string
+	}{
+		{"default data dir", DefaultConfig(), "/var/lib/foundry-zot"},
+		{"storage mount path", &Config{Version: "latest", DataDir: "/var/lib/foundry-zot", ConfigDir: "/etc/foundry-zot", Port: 5000,
+			StorageBackend: &StorageConfig{Type: "nfs", MountPath: "/mnt/nfs/zot"}}, "/mnt/nfs/zot"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			configStr, err := GenerateConfig(tc.cfg, nil)
+			require.NoError(t, err)
+			var zotConfig ZotConfig
+			require.NoError(t, json.Unmarshal([]byte(configStr), &zotConfig))
+
+			run := RunCommand("/usr/bin/docker", tc.cfg)
+			assert.Contains(t, run, "-v "+tc.hostDir+":"+zotConfig.Storage.RootDirectory+" ",
+				"Zot's rootDirectory must be the mount target of the host data directory")
+		})
+	}
+}
+
+func TestHostDataDir(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		storage *StorageConfig
+		want    string
+	}{
+		{"no storage backend", nil, "/data"},
+		{"backend without mount path", &StorageConfig{Type: "local"}, "/data"},
+		{"mount path wins", &StorageConfig{Type: "nfs", MountPath: "/mnt/zot"}, "/mnt/zot"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := &Config{DataDir: "/data", StorageBackend: tc.storage}
+			assert.Equal(t, tc.want, cfg.HostDataDir())
+		})
+	}
+}
+
+func TestRunCommand(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Version = "v2.1.0"
+	cfg.Port = 5050
+
+	run := RunCommand("/usr/bin/docker", cfg)
+
+	assert.True(t, strings.HasPrefix(run, "/usr/bin/docker run --name foundry-zot "), run)
+	assert.Contains(t, run, "-p 5050:5050 ")
+	assert.Contains(t, run, "-v /var/lib/foundry-zot:"+containerDataDir+" ")
+	assert.Contains(t, run, "-v /etc/foundry-zot/config.json:/etc/zot/config.json ")
+	assert.True(t, strings.HasSuffix(run, " ghcr.io/project-zot/zot:v2.1.0"), run)
 }
 
 func TestGenerateConfig_WithBasicAuth(t *testing.T) {
